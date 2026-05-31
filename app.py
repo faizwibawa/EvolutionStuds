@@ -31,6 +31,8 @@ NUM_STUDENTS = 200
 NUM_SEMESTERS = 4
 WEEKS_PER_SEMESTER = 16
 
+TOTAL_WEEKS = NUM_SEMESTERS * WEEKS_PER_SEMESTER
+
 competition_frequency = st.sidebar.slider(
     "Frekuensi Kompetisi",
     0.0,
@@ -51,7 +53,7 @@ selected_student_id = st.sidebar.slider(
     "Pilih Mahasiswa",
     0,
     NUM_STUDENTS - 1,
-    0
+    10
 )
 
 # ==================================================
@@ -94,6 +96,7 @@ def adapt_population(students):
         if s.ipk < 2.0
     ]
 
+
     if len(successful_students) == 0:
         return
 
@@ -105,6 +108,13 @@ def adapt_population(students):
             mentor.strategy
         )
 
+    adapted_count = adapt_population(students)
+
+    st.write(
+        f"Semester {semester+1}: "
+        f"{adapted_count} mahasiswa beradaptasi."
+    )
+
 # ==================================================
 # MAIN SIMULATION
 # ==================================================
@@ -112,6 +122,7 @@ def adapt_population(students):
 if st.button("▶ Jalankan Simulasi"):
 
     students = initialize_students()
+    strategy_history = []
 
     population_history = []
 
@@ -181,7 +192,24 @@ if st.button("▶ Jalankan Simulasi"):
                 "burnout_count": burnout_count
             })
 
+        strategy_history.append({
+            "semester": semester + 1,
+            "Akademis": sum(s.strategy == "Akademis" for s in students),
+            "Organisasi": sum(s.strategy == "Organisasi" for s in students),
+            "Kompetitif": sum(s.strategy == "Kompetitif" for s in students),
+            "Seimbang": sum(s.strategy == "Seimbang" for s in students)
+        })
+
         adapt_population(students)
+
+        # Semester break
+        for student in students:
+            student.energy += 40
+            student.stress -= 35
+
+            student.energy = min(student.energy, 100)
+            student.stress = max(student.stress, 0)
+
 
     # ==================================================
     # RESULTS
@@ -196,6 +224,39 @@ if st.button("▶ Jalankan Simulasi"):
     student_df = pd.DataFrame(
         selected_student.history
     )
+
+    strategy_df = pd.DataFrame(strategy_history)
+    fig, ax = plt.subplots()
+
+    for strategy in [
+        "Akademis",
+        "Organisasi",
+        "Kompetitif",
+        "Seimbang"
+    ]:
+        ax.plot(
+            strategy_df["semester"],
+            strategy_df[strategy],
+            label=strategy
+        )
+
+    ax.legend()
+
+    semester_ticks = [
+        (i + 1) * WEEKS_PER_SEMESTER
+        for i in range(NUM_SEMESTERS)
+    ]
+
+    ax.set_xticks(semester_ticks)
+
+    ax.set_xticklabels([
+        f"Sem {i+1}"
+        for i in range(NUM_SEMESTERS)
+    ])
+
+    ax.set_title("Evolusi Strategi Mahasiswa")
+
+    st.pyplot(fig)
 
     # ==========================================
     # POPULATION METRICS
@@ -233,6 +294,17 @@ if st.button("▶ Jalankan Simulasi"):
 
     fig, ax = plt.subplots(figsize=(10,5))
 
+    for sem in range(
+        WEEKS_PER_SEMESTER,
+        TOTAL_WEEKS,
+        WEEKS_PER_SEMESTER
+    ):
+        ax.axvline(
+            sem,
+            linestyle="--",
+            alpha=0.4
+        )
+
     ax.plot(
         population_df["week"],
         population_df["avg_ipk"],
@@ -252,6 +324,18 @@ if st.button("▶ Jalankan Simulasi"):
     )
 
     ax.legend()
+    
+    semester_ticks = [
+        (i + 1) * WEEKS_PER_SEMESTER
+        for i in range(NUM_SEMESTERS)
+    ]
+
+    ax.set_xticks(semester_ticks)
+
+    ax.set_xticklabels([
+        f"Sem {i+1}"
+        for i in range(NUM_SEMESTERS)
+    ])
 
     st.pyplot(fig)
 

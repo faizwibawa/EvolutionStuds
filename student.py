@@ -46,8 +46,8 @@ class Student:
     # WEEKLY UPDATE
     # ==================================================
     def update_weekly(self):
-        self.energy -= 5
-        self.stress -= 2
+        self.energy += 8
+        self.stress += 5
 
         self.energy = np.clip(self.energy, 0, 100)
         self.stress = np.clip(self.stress, 0, 100)
@@ -56,11 +56,11 @@ class Student:
     # EVENTS
     # ==================================================
     def assignment_event(self, amount=1):
-        self.stress += 4 * amount
+        self.stress += 2 * amount
         self.energy -= 3 * amount
 
     def quiz_event(self):
-        self.stress += 8
+        self.stress += 6
 
     def hangout_event(self):
         acceptance_probability = self.social / 100
@@ -75,7 +75,7 @@ class Student:
         if np.random.random() < participation_probability:
             self.organization_points += 1
 
-            self.energy -= 8
+            self.energy -= 4
             self.stress -= 2
 
     def competition_event(self):
@@ -85,7 +85,7 @@ class Student:
 
             self.competition_points += 1
 
-            self.energy -= 12
+            self.energy -= 5
             self.stress += 5
 
             win_probability = (
@@ -96,7 +96,7 @@ class Student:
 
             if np.random.random() < win_probability:
                 self.achievement_count += 1
-                self.stress -= 5
+                self.stress -= 10
 
     def sick_event(self):
         self.energy -= 25
