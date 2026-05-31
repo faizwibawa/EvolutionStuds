@@ -2,131 +2,349 @@ import streamlit as st
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import seaborn as sns
-from student import Student # Import kelas Student yang sudah Anda buat
 
-# --- Simulation Parameters (dapat disesuaikan oleh Izzy via st.sidebar) ---
-NUM_STUDENTS = 100
-NUM_WEEKS = 16 # Satu semester
+from student import Student
 
-# --- Inisialisasi Mahasiswa ---
-students = [Student(i) for i in range(NUM_STUDENTS)]
+# ==================================================
+# PAGE CONFIG
+# ==================================================
 
-# Tambahkan di app.py, di luar kelas Student dan loop simulasi
-def evolve_strategies(students):
-    st.write("Mengevaluasi strategi mahasiswa...")
-    struggling_students = [s for s in students if s.ipk < 2.0 or s.check_burnout()]
-    successful_students = [s for s in students if s.ipk >= 3.5 and s.stress < 50 and s.energy > 30]
+st.set_page_config(
+    page_title="Evolusi Strategi Mahasiswa",
+    layout="wide"
+)
 
-    if len(successful_students) > 0:
-        for i, student in enumerate(struggling_students):
-            if len(successful_students) == 0: # Handle case where no successful students exist
-                break
-            mentor = np.random.choice(successful_students)
-            new_student = Student(student.id, initial_ipk=3.0, initial_stress=30, initial_energy=80)
-            
-            # Inherit traits with slight variation
-            new_student.discipline = np.clip(mentor.discipline + np.random.randint(-10, 10), 0, 100)
-            new_student.social = np.clip(mentor.social + np.random.randint(-10, 10), 0, 100)
-            new_student.ambis = np.clip(mentor.ambis + np.random.randint(-10, 10), 0, 100)
-            new_student.grit = np.clip(mentor.grit + np.random.randint(-10, 10), 0, 100)
-            
-            students[students.index(student)] = new_student # Replace in the main list
-        st.write(f"{len(struggling_students)} mahasiswa diganti dengan strategi baru.")
-    else:
-        st.write("Tidak ada strategi sukses untuk direplikasi saat ini.")
+st.title("🎓 Evolusi Strategi Mahasiswa dalam Bertahan Hidup di Dunia Perkuliahan")
+
+st.markdown("""
+Simulasi Agent-Based Modeling (ABM) yang memodelkan bagaimana mahasiswa
+beradaptasi terhadap tekanan akademik dan sosial selama perkuliahan.
+""")
+
+# ==================================================
+# SIDEBAR
+# ==================================================
+
+st.sidebar.header("Parameter Simulasi")
+
+NUM_STUDENTS = 200
+NUM_SEMESTERS = 4
+WEEKS_PER_SEMESTER = 16
+
+competition_frequency = st.sidebar.slider(
+    "Frekuensi Kompetisi",
+    0.0,
+    1.0,
+    0.10,
+    0.05
+)
+
+organization_frequency = st.sidebar.slider(
+    "Frekuensi Organisasi",
+    0.0,
+    1.0,
+    0.20,
+    0.05
+)
+
+selected_student_id = st.sidebar.slider(
+    "Pilih Mahasiswa",
+    0,
+    NUM_STUDENTS - 1,
+    0
+)
+
+# ==================================================
+# INITIALIZATION
+# ==================================================
+
+def initialize_students():
+
+    students = []
+
+    strategies = (
+        ["Akademis"] * 50 +
+        ["Organisasi"] * 50 +
+        ["Kompetitif"] * 50 +
+        ["Seimbang"] * 50
+    )
+
+    np.random.shuffle(strategies)
+
+    for i in range(NUM_STUDENTS):
+        students.append(Student(i, strategies[i]))
+
     return students
 
-# Contoh fungsi untuk mengumpulkan data agregat setelah simulasi
-def get_aggregate_data(students):
-    final_ipks = [s.ipk for s in students]
-    final_stresses = [s.stress for s in students]
-    final_energies = [s.energy for s in students]
-    return pd.DataFrame({
-        'IPK': final_ipks,
-        'Stress': final_stresses,
-        'Energy': final_energies
-    })
+# ==================================================
+# ADAPTATION
+# ==================================================
 
-# Panggil setelah loop simulasi selesai
-# aggregate_df = get_aggregate_data(students)
-# st.write(aggregate_df.describe())
+def adapt_population(students):
 
-# --- Streamlit UI ---
-st.title("Evolusi Strategi Mahasiswa dalam Bertahan Hidup")
-st.markdown("Simulasi Agent-Based Modeling tentang strategi mahasiswa di perkuliahan.")
+    successful_students = [
+        s for s in students
+        if s.ipk >= 3.5
+        and s.stress < 60
+        and s.energy > 30
+    ]
 
-st.sidebar.header("Kontrol Simulasi")
-selected_student_id = st.sidebar.slider("Pilih Mahasiswa untuk Detail", 0, NUM_STUDENTS - 1, 0)
-selected_student = students[selected_student_id]
+    struggling_students = [
+        s for s in students
+        if s.ipk < 2.0
+    ]
 
-# --- Tombol Mulai Simulasi ---
-if st.sidebar.button("Mulai Simulasi"): 
-    # Loop utama simulasi
-    for week in range(NUM_WEEKS):
-        st.subheader(f"Minggu {week + 1}")
-        for student in students:
-            student.update_daily() # Panggil metode update_daily dari kelas Student
-            
-            # --- Implementasi Event Stokastik di sini ---
-            # Contoh: Kuis Dadakan
-            if np.random.rand() < 0.1: # 10% kemungkinan setiap minggu
-                student.handle_event("kuis_dadakan")
-            
-            # --- Pilihan Mahasiswa (akan diintegrasikan dengan UI Izzy) ---
-            if student.id == selected_student_id:
-                # Izzy akan menambahkan tombol di sini untuk 'belajar', 'nongkrong', dll.
-                # Untuk saat ini, biarkan kosong atau tambahkan pilihan default jika perlu
-                pass
+    if len(successful_students) == 0:
+        return
 
-            # Tambahkan di dalam loop for student in students: di app.py
-            # ... (kode sebelumnya)
-            # Event: Tugas Deadline (misal, setiap 2 minggu ada tugas)
-            if week % 2 == 0 and np.random.rand() < 0.7: # 70% kemungkinan ada tugas setiap 2 minggu
-                student.handle_event("tugas_deadline")
+    for student in struggling_students:
 
-            # Event: Ajakan Nongkrong
-            if np.random.rand() < 0.3: # 30% kemungkinan ada ajakan nongkrong
-                student.handle_event("nongkrong_ajakan")
+        mentor = np.random.choice(successful_students)
 
-            # Event: Rapat Organisasi
-            if np.random.rand() < 0.15: # 15% kemungkinan ada rapat organisasi
-                student.handle_event("rapat_organisasi")
+        student.adapt_strategy(
+            mentor.strategy
+        )
 
-            # Event: Sakit (jarang terjadi)
-            if np.random.rand() < 0.02: # 2% kemungkinan sakit
-                student.handle_event("sakit")
-            # ... tambahkan event lain di sini
+# ==================================================
+# MAIN SIMULATION
+# ==================================================
 
-        # --- Pemicu Evolusi (Akhir Semester) ---
-        if (week + 1) % 16 == 0: # Setiap akhir semester
-            st.write("--- Akhir Semester: Evaluasi & Evolusi Strategi ---")
-            # Di dalam loop simulasi, pada bagian pemicu evolusi
-            if (week + 1) % 16 == 0: # Setiap akhir semester
-                st.write("--- Akhir Semester: Evaluasi & Evolusi Strategi ---")
-                students = evolve_strategies(students) # Update list students dengan yang baru
-            # Contoh: evolve_strategies(students)
+if st.button("▶ Jalankan Simulasi"):
 
-    # --- Visualisasi (Domain Izzy) ---
-    st.header("Hasil Simulasi")
-    
-    # Plot untuk mahasiswa yang dipilih
-    st.subheader(f"Detail Mahasiswa {selected_student_id}")
-    df_history = pd.DataFrame(selected_student.history)
-    fig, ax = plt.subplots(3, 1, figsize=(10, 8))
-    ax[0].plot(df_history['day'], df_history['ipk'])
-    ax[0].set_ylabel("IPK")
-    ax[1].plot(df_history['day'], df_history['stress'], color='red')
-    ax[1].set_ylabel("Stress")
-    ax[2].plot(df_history['day'], df_history['energy'], color='green')
-    ax[2].set_ylabel("Energy")
+    students = initialize_students()
+
+    population_history = []
+
+    total_weeks = NUM_SEMESTERS * WEEKS_PER_SEMESTER
+
+    week_counter = 0
+
+    for semester in range(NUM_SEMESTERS):
+
+        for week in range(WEEKS_PER_SEMESTER):
+
+            week_counter += 1
+
+            for student in students:
+
+                student.update_weekly()
+
+                # Strategy behavior
+                student.apply_strategy_behavior()
+
+                # Assignment
+                assignments = np.random.poisson(2)
+
+                if assignments > 0:
+                    student.assignment_event(assignments)
+
+                # Quiz
+                if np.random.random() < 0.15:
+                    student.quiz_event()
+
+                # Hangout
+                if np.random.random() < 0.30:
+                    student.hangout_event()
+
+                # Organization
+                if np.random.random() < organization_frequency:
+                    student.organization_event()
+
+                # Competition
+                if np.random.random() < competition_frequency:
+                    student.competition_event()
+
+                # Sick
+                if np.random.random() < 0.03:
+                    student.sick_event()
+
+                # GPA update
+                student.update_ipk()
+
+                # Save history
+                student.save_history(week_counter)
+
+            avg_ipk = np.mean([s.ipk for s in students])
+            avg_stress = np.mean([s.stress for s in students])
+            avg_energy = np.mean([s.energy for s in students])
+
+            burnout_count = len([
+                s for s in students
+                if s.is_burnout()
+            ])
+
+            population_history.append({
+                "week": week_counter,
+                "avg_ipk": avg_ipk,
+                "avg_stress": avg_stress,
+                "avg_energy": avg_energy,
+                "burnout_count": burnout_count
+            })
+
+        adapt_population(students)
+
+    # ==================================================
+    # RESULTS
+    # ==================================================
+
+    st.success("Simulasi selesai.")
+
+    population_df = pd.DataFrame(population_history)
+
+    selected_student = students[selected_student_id]
+
+    student_df = pd.DataFrame(
+        selected_student.history
+    )
+
+    # ==========================================
+    # POPULATION METRICS
+    # ==========================================
+
+    st.header("📊 Statistik Populasi")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Rata-rata IPK",
+        round(population_df["avg_ipk"].iloc[-1], 2)
+    )
+
+    col2.metric(
+        "Rata-rata Stress",
+        round(population_df["avg_stress"].iloc[-1], 1)
+    )
+
+    col3.metric(
+        "Rata-rata Energy",
+        round(population_df["avg_energy"].iloc[-1], 1)
+    )
+
+    col4.metric(
+        "Burnout",
+        int(population_df["burnout_count"].iloc[-1])
+    )
+
+    # ==========================================
+    # POPULATION TREND
+    # ==========================================
+
+    st.header("📈 Perkembangan Populasi")
+
+    fig, ax = plt.subplots(figsize=(10,5))
+
+    ax.plot(
+        population_df["week"],
+        population_df["avg_ipk"],
+        label="IPK"
+    )
+
+    ax.plot(
+        population_df["week"],
+        population_df["avg_stress"],
+        label="Stress"
+    )
+
+    ax.plot(
+        population_df["week"],
+        population_df["avg_energy"],
+        label="Energy"
+    )
+
+    ax.legend()
+
     st.pyplot(fig)
 
-    # Plot agregat (Izzy dapat menambahkan lebih banyak)
-    final_ipks = [s.ipk for s in students]
-    st.subheader("Distribusi IPK Akhir Mahasiswa")
-    fig2, ax2 = plt.subplots()
-    ax2.hist(final_ipks, bins=10)
-    ax2.set_xlabel("IPK")
-    ax2.set_ylabel("Jumlah Mahasiswa")
+    # ==========================================
+    # STUDENT DETAIL
+    # ==========================================
+
+    st.header(f"👤 Detail Mahasiswa {selected_student_id}")
+
+    fig2, ax2 = plt.subplots(
+        3,
+        1,
+        figsize=(10,8)
+    )
+
+    ax2[0].plot(
+        student_df["week"],
+        student_df["ipk"]
+    )
+
+    ax2[0].set_ylabel("IPK")
+
+    ax2[1].plot(
+        student_df["week"],
+        student_df["stress"]
+    )
+
+    ax2[1].set_ylabel("Stress")
+
+    ax2[2].plot(
+        student_df["week"],
+        student_df["energy"]
+    )
+
+    ax2[2].set_ylabel("Energy")
+
     st.pyplot(fig2)
+
+    # ==========================================
+    # STRATEGY DISTRIBUTION
+    # ==========================================
+
+    st.header("🧬 Distribusi Strategi Akhir")
+
+    strategy_counts = pd.Series(
+        [s.strategy for s in students]
+    ).value_counts()
+
+    fig3, ax3 = plt.subplots()
+
+    ax3.pie(
+        strategy_counts.values,
+        labels=strategy_counts.index,
+        autopct="%1.1f%%"
+    )
+
+    st.pyplot(fig3)
+
+    # ==========================================
+    # GPA DISTRIBUTION
+    # ==========================================
+
+    st.header("🎓 Distribusi IPK Akhir")
+
+    final_ipk = [
+        s.ipk
+        for s in students
+    ]
+
+    fig4, ax4 = plt.subplots()
+
+    ax4.hist(
+        final_ipk,
+        bins=15
+    )
+
+    ax4.set_xlabel("IPK")
+    ax4.set_ylabel("Jumlah Mahasiswa")
+
+    st.pyplot(fig4)
+
+    # ==========================================
+    # ACHIEVEMENT TABLE
+    # ==========================================
+
+    st.header("🏆 Ringkasan Hasil")
+
+    result_df = pd.DataFrame({
+        "IPK": [s.ipk for s in students],
+        "Strategy": [s.strategy for s in students],
+        "Achievements": [s.achievement_count for s in students],
+        "Organization Points": [s.organization_points for s in students],
+        "Competition Points": [s.competition_points for s in students]
+    })
+
+    st.dataframe(result_df.describe())
